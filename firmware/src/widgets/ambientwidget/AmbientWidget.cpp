@@ -129,7 +129,7 @@ void AmbientWidget::draw(bool force) {
     }
 
     unsigned long minFrameMs = (activeMode == VIS_STARFIELD) ? 6UL
-                             : ((activeMode == VIS_PONG || activeMode == VIS_DVD) ? 24UL : 14UL);
+                                                             : ((activeMode == VIS_PONG || activeMode == VIS_DVD) ? 24UL : 14UL);
     if (!doReset && (now - m_lastFrameMs < minFrameMs)) {
         return;
     }

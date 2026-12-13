@@ -22,8 +22,7 @@ constexpr TranslationMulti<11> t_ambientModes = {
     {"Solar Orrery", "Sonnen-Orrery", "Planétarium"},
     {"Radar Sweep", "Radar-Sweep", "Balayage radar"},
     {"Asteroid Field", "Asteroidenfeld", "Champ d'astéroïdes"},
-    {"Auto-Cycle", "Auto-Wechsel", "Cycle auto"}
-};
+    {"Auto-Cycle", "Auto-Wechsel", "Cycle auto"}};
 
 constexpr Translation t_ambientBigFont = {
     "Matrix Big font (if checked)", // EN

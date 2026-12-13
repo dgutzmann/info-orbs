@@ -111,36 +111,36 @@ All text is rendered with `Align::MiddleCenter` on each 240x240 display, so `x =
 
 #### Top-Level Fields
 
-| Field         | Required | Description                                                                               |
-| ------------- | -------- | ----------------------------------------------------------------------------------------- |
-| `orbs`         | Yes      | Array of orb configuration objects (up to 5 orbs, `orbid` `0` through `4`).               |
-| `buttontopic`  | No       | Optional MQTT topic where button press events are published while `MQTTWidget` is active. |
+| Field          | Required | Description                                                                                                                |
+|----------------|----------|----------------------------------------------------------------------------------------------------------------------------|
+| `orbs`         | Yes      | Array of orb configuration objects (up to 5 orbs, `orbid` `0` through `4`).                                                |
+| `buttontopic`  | No       | Optional MQTT topic where button press events are published while `MQTTWidget` is active.                                  |
 | `buttonlabels` | No       | Optional map of button slot (`"middle.short"`, `"left.medium"`, etc.) to WebPortal Controls label (alias: `buttonLabels`). |
 
 #### Per-Orb Fields (`orbs[]`)
 
-| Field         | Required | Default                  | Description                                                                           |
-| ------------- | -------- | ------------------------ | ------------------------------------------------------------------------------------- |
-| `orbid`       | Yes      | -                        | Screen index (`0` to `4`).                                                            |
-| `topicsrc`    | No       | `""`                     | Exact MQTT topic to subscribe to for data updates (wildcards are not matched).        |
-| `jsonfield`   | No       | `""`                     | Dotted/indexed JSON path to extract from `topicsrc`. Omit to use the raw payload.     |
-| `orbdesc`     | No       | `""`                     | Top label/title text.                                                                 |
-| `orbvalunit`  | No       | `""`                     | Unit suffix appended directly to the value (include a leading space if desired).      |
-| `orbsub`      | No       | `""`                     | Optional 3rd-line subtitle text.                                                      |
-| `val`         | No       | `""`                     | Optional initial value (alias: `orbval`) so setup updates draw once without waiting.  |
-| `orb-bg`      | No       | `"TFT_BLACK"`            | Background color (`TFT_*` name or `#RRGGBB` hex).                                     |
-| `orb-textcol` | No       | `"TFT_WHITE"`            | Main value text color (`TFT_*` name or `#RRGGBB` hex).                                |
-| `orb-desccol` | No       | `orb-textcol`            | Optional label text color (`TFT_*` name or `#RRGGBB` hex).                            |
-| `orb-subcol`  | No       | `orb-textcol`            | Optional subtitle text color (`TFT_*` name or `#RRGGBB` hex).                         |
-| `orbsize`     | No       | `24`                     | Main value font size (`6` to `200`).                                                  |
-| `orbdescsize` | No       | `orbsize`                | Optional label font size (`6` to `200`).                                              |
-| `orbsubsize`  | No       | `max(6, orbdescsize-2)`  | Optional subtitle font size (`6` to `200`).                                           |
-| `xpostxt`     | No       | `120`                    | Label X coordinate (centered).                                                        |
-| `ypostxt`     | No       | `88`                     | Label Y coordinate (centered).                                                        |
-| `xposval`     | No       | `120`                    | Value X coordinate (centered).                                                        |
-| `yposval`     | No       | `145`                    | Value Y coordinate (centered).                                                        |
-| `xpossub`     | No       | `xposval`                | Subtitle X coordinate (centered).                                                     |
-| `ypossub`     | No       | `yposval + 44`           | Subtitle Y coordinate (centered).                                                     |
+| Field         | Required | Default                 | Description                                                                          |
+|---------------|----------|-------------------------|--------------------------------------------------------------------------------------|
+| `orbid`       | Yes      | -                       | Screen index (`0` to `4`).                                                           |
+| `topicsrc`    | No       | `""`                    | Exact MQTT topic to subscribe to for data updates (wildcards are not matched).       |
+| `jsonfield`   | No       | `""`                    | Dotted/indexed JSON path to extract from `topicsrc`. Omit to use the raw payload.    |
+| `orbdesc`     | No       | `""`                    | Top label/title text.                                                                |
+| `orbvalunit`  | No       | `""`                    | Unit suffix appended directly to the value (include a leading space if desired).     |
+| `orbsub`      | No       | `""`                    | Optional 3rd-line subtitle text.                                                     |
+| `val`         | No       | `""`                    | Optional initial value (alias: `orbval`) so setup updates draw once without waiting. |
+| `orb-bg`      | No       | `"TFT_BLACK"`           | Background color (`TFT_*` name or `#RRGGBB` hex).                                    |
+| `orb-textcol` | No       | `"TFT_WHITE"`           | Main value text color (`TFT_*` name or `#RRGGBB` hex).                               |
+| `orb-desccol` | No       | `orb-textcol`           | Optional label text color (`TFT_*` name or `#RRGGBB` hex).                           |
+| `orb-subcol`  | No       | `orb-textcol`           | Optional subtitle text color (`TFT_*` name or `#RRGGBB` hex).                        |
+| `orbsize`     | No       | `24`                    | Main value font size (`6` to `200`).                                                 |
+| `orbdescsize` | No       | `orbsize`               | Optional label font size (`6` to `200`).                                             |
+| `orbsubsize`  | No       | `max(6, orbdescsize-2)` | Optional subtitle font size (`6` to `200`).                                          |
+| `xpostxt`     | No       | `120`                   | Label X coordinate (centered).                                                       |
+| `ypostxt`     | No       | `88`                    | Label Y coordinate (centered).                                                       |
+| `xposval`     | No       | `120`                   | Value X coordinate (centered).                                                       |
+| `yposval`     | No       | `145`                   | Value Y coordinate (centered).                                                       |
+| `xpossub`     | No       | `xposval`               | Subtitle X coordinate (centered).                                                    |
+| `ypossub`     | No       | `yposval + 44`          | Subtitle Y coordinate (centered).                                                    |
 
 ## Extracting Values With `jsonfield`
 
@@ -222,39 +222,39 @@ When an orb's background color and coordinates are unchanged (and no image is sh
 
 ## Fonts, Icons, Page Dots & Images
 
-| Field        | Values / Type                                   | Default    | Description                                                                                             |
-| ------------ | ----------------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------- |
-| `font`       | `"roboto"`, `"dseg7"`, `"dseg14"`, `"frontier"` | `"roboto"` | Font used for the main value text (labels and subtitles always use Roboto).                             |
-| `icon`       | Built-in icon name or `"none"`                  | `"none"`   | Draws a crisp vector icon centered near the top (`y = 34`): `garage`, `garage_open`, `flame`, `printer`, `temp`, `drop`, `air`/`co2`, `shield`, `sun`, `moon`, `tv`, `server`, `battery`, `lock`, `unlock`, `alert`. |
-| `iconcol`    | Color string                                    | `txt`      | Optional color override for the built-in vector icon.                                                   |
-| `page`       | `0`..`9`                                        | `-1` (off) | Active page index for the bottom page-indicator dots (`y = 222`).                                       |
-| `pages`      | `0` or `2`..`10`                                | `0` (off)  | Total number of page dots to draw along the bottom edge.                                                |
-| `img`        | LittleFS path (e.g. `"/icon.jpg"`) or `"none"`  | `""`       | Draws a JPEG stored in LittleFS behind any text/overlays.                                               |
-| `imgurl`     | `http://` or `https://` JPEG URL or `"none"`    | `""`       | Asynchronously fetches a JPEG (up to 96 KB) into RAM and draws it on the orb (no LittleFS writes).      |
-| `imgauth`    | String                                          | `""`       | Optional `Authorization` HTTP header for `imgurl` (for example `"Bearer <token>"`).                     |
-| `imgrefresh` | Seconds (`0` = once per URL)                    | `0`        | Periodic re-fetch interval for live `imgurl` snapshots (for example `10` for a webcam).                 |
-| `imgscale`   | `1`, `2`, `4`, or `8`                           | `1`        | JPEG decode downscale factor (`2` = half size, `4` = quarter size, `8` = eighth size).                  |
-| `imgx`/`imgy`| Integer                                         | `0`        | Top-left X/Y position for `img` / `imgurl`.                                                             |
-| `imgcol`     | Color string or `"none"`                        | `"none"`   | Optional colorize tint applied to the JPEG.                                                             |
+| Field         | Values / Type                                   | Default    | Description                                                                                                                                                                                                          |
+|---------------|-------------------------------------------------|------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `font`        | `"roboto"`, `"dseg7"`, `"dseg14"`, `"frontier"` | `"roboto"` | Font used for the main value text (labels and subtitles always use Roboto).                                                                                                                                          |
+| `icon`        | Built-in icon name or `"none"`                  | `"none"`   | Draws a crisp vector icon centered near the top (`y = 34`): `garage`, `garage_open`, `flame`, `printer`, `temp`, `drop`, `air`/`co2`, `shield`, `sun`, `moon`, `tv`, `server`, `battery`, `lock`, `unlock`, `alert`. |
+| `iconcol`     | Color string                                    | `txt`      | Optional color override for the built-in vector icon.                                                                                                                                                                |
+| `page`        | `0`..`9`                                        | `-1` (off) | Active page index for the bottom page-indicator dots (`y = 222`).                                                                                                                                                    |
+| `pages`       | `0` or `2`..`10`                                | `0` (off)  | Total number of page dots to draw along the bottom edge.                                                                                                                                                             |
+| `img`         | LittleFS path (e.g. `"/icon.jpg"`) or `"none"`  | `""`       | Draws a JPEG stored in LittleFS behind any text/overlays.                                                                                                                                                            |
+| `imgurl`      | `http://` or `https://` JPEG URL or `"none"`    | `""`       | Asynchronously fetches a JPEG (up to 96 KB) into RAM and draws it on the orb (no LittleFS writes).                                                                                                                   |
+| `imgauth`     | String                                          | `""`       | Optional `Authorization` HTTP header for `imgurl` (for example `"Bearer <token>"`).                                                                                                                                  |
+| `imgrefresh`  | Seconds (`0` = once per URL)                    | `0`        | Periodic re-fetch interval for live `imgurl` snapshots (for example `10` for a webcam).                                                                                                                              |
+| `imgscale`    | `1`, `2`, `4`, or `8`                           | `1`        | JPEG decode downscale factor (`2` = half size, `4` = quarter size, `8` = eighth size).                                                                                                                               |
+| `imgx`/`imgy` | Integer                                         | `0`        | Top-left X/Y position for `img` / `imgurl`.                                                                                                                                                                          |
+| `imgcol`      | Color string or `"none"`                        | `"none"`   | Optional colorize tint applied to the JPEG.                                                                                                                                                                          |
 
 ## Rim Gauge Arcs, Zoned Analog Dials & Sparkline / Bar Graphs
 
 Any orb can display an outer **circular gauge arc**, a **3-zone 270-degree analog dial** (with a bright indicator dot on the rim), and/or a **sparkline / bar chart** in the lower band (replacing the subtitle area while active). All keys work in both `MQTT_SETUP_TOPIC` and rich per-orb `topicsrc` JSON objects:
 
-| Field     | Values / Type                 | Default        | Description                                                                                             |
-| --------- | ----------------------------- | -------------- | ------------------------------------------------------------------------------------------------------- |
-| `arc`     | `0`..`100` or `-1` / `"none"` | `-1` (off)     | Outer rim gauge percentage (starts at 12 o'clock, sweeps clockwise). Use `-1` or `"none"` to hide.      |
-| `arccol`  | Color string                  | `orb-textcol`  | Foreground color of the filled rim arc.                                                                 |
-| `arcbg`   | Color string                  | `#282828`      | Track color for the unfilled portion of the rim arc.                                                    |
+| Field     | Values / Type                 | Default        | Description                                                                                                                                                           |
+|-----------|-------------------------------|----------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `arc`     | `0`..`100` or `-1` / `"none"` | `-1` (off)     | Outer rim gauge percentage (starts at 12 o'clock, sweeps clockwise). Use `-1` or `"none"` to hide.                                                                    |
+| `arccol`  | Color string                  | `orb-textcol`  | Foreground color of the filled rim arc.                                                                                                                               |
+| `arcbg`   | Color string                  | `#282828`      | Track color for the unfilled portion of the rim arc.                                                                                                                  |
 | `dial`    | Object or `false` / `"none"`  | off            | 270-degree 3-zone analog dial (overrides `arc`): `{"min":180,"max":320,"lo":228,"hi":275,"val":248,"col_lo":"TFT_BLUE","col_ok":"TFT_DARKGREEN","col_hi":"TFT_RED"}`. |
-| `graph`   | `"none"`, `"line"`, `"bar"`   | `"none"`       | Enables a lower-orb sparkline (`"line"`) or bar chart (`"bar"`).                                        |
-| `gcol`    | Color string                  | `orb-textcol`  | Line/bar color.                                                                                         |
-| `points`  | Number array or `"auto"`      | `"auto"`       | Up to 40 explicit numeric data points. Omit or pass `"auto"` to record a rolling on-device history.     |
-| `gmin`    | Number or `"auto"`            | `"auto"`       | Optional fixed Y-axis minimum.                                                                          |
-| `gmax`    | Number or `"auto"`            | `"auto"`       | Optional fixed Y-axis maximum.                                                                          |
-| `greflo`  | Number or `false`             | off            | Optional lower horizontal dotted reference line (for example a smoker low-temp limit).                  |
-| `grefhi`  | Number or `false`             | off            | Optional upper horizontal dotted reference line (for example a smoker high-temp limit).                 |
-| `grefcol` | Color string                  | `TFT_DARKGREY` | Color for the horizontal reference lines.                                                               |
+| `graph`   | `"none"`, `"line"`, `"bar"`   | `"none"`       | Enables a lower-orb sparkline (`"line"`) or bar chart (`"bar"`).                                                                                                      |
+| `gcol`    | Color string                  | `orb-textcol`  | Line/bar color.                                                                                                                                                       |
+| `points`  | Number array or `"auto"`      | `"auto"`       | Up to 40 explicit numeric data points. Omit or pass `"auto"` to record a rolling on-device history.                                                                   |
+| `gmin`    | Number or `"auto"`            | `"auto"`       | Optional fixed Y-axis minimum.                                                                                                                                        |
+| `gmax`    | Number or `"auto"`            | `"auto"`       | Optional fixed Y-axis maximum.                                                                                                                                        |
+| `greflo`  | Number or `false`             | off            | Optional lower horizontal dotted reference line (for example a smoker low-temp limit).                                                                                |
+| `grefhi`  | Number or `false`             | off            | Optional upper horizontal dotted reference line (for example a smoker high-temp limit).                                                                               |
+| `grefcol` | Color string                  | `TFT_DARKGREY` | Color for the horizontal reference lines.                                                                                                                             |
 
 Example rich orb payload combining a zoned analog dial, `dseg7` digits, a vector icon, page dots, and a sparkline:
 

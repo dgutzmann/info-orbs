@@ -47,40 +47,40 @@ void LittleFSHelper::deleteFile(const char *path) {
 }
 
 namespace {
-void listFilesWithDepth(const char *dirname, int depth) {
-    if (!dirname || dirname[0] != '/') {
-        Log.warningln("Path must start with '/'");
-        return;
-    }
-    if (depth > 8) {
-        Log.warningln("Max directory recursion depth exceeded at: %s", dirname);
-        return;
-    }
-
-    File root = LittleFS.open(dirname);
-    if (!root || !root.isDirectory()) {
-        Log.warningln("Failed to open directory: %s", dirname);
-        return;
-    }
-
-    bool isRoot = (strcmp(dirname, "/") == 0);
-    File file = root.openNextFile();
-    while (file) {
-        char fullPath[128];
-        if (isRoot) {
-            snprintf(fullPath, sizeof(fullPath), "/%s", file.name());
-        } else {
-            snprintf(fullPath, sizeof(fullPath), "%s/%s", dirname, file.name());
+    void listFilesWithDepth(const char *dirname, int depth) {
+        if (!dirname || dirname[0] != '/') {
+            Log.warningln("Path must start with '/'");
+            return;
         }
-        if (file.isDirectory()) {
-            Log.infoln("Directory: %s", fullPath);
-            listFilesWithDepth(fullPath, depth + 1);
-        } else {
-            Log.infoln("File: %s, Size: %u", fullPath, static_cast<unsigned int>(file.size()));
+        if (depth > 8) {
+            Log.warningln("Max directory recursion depth exceeded at: %s", dirname);
+            return;
         }
-        file = root.openNextFile();
+
+        File root = LittleFS.open(dirname);
+        if (!root || !root.isDirectory()) {
+            Log.warningln("Failed to open directory: %s", dirname);
+            return;
+        }
+
+        bool isRoot = (strcmp(dirname, "/") == 0);
+        File file = root.openNextFile();
+        while (file) {
+            char fullPath[128];
+            if (isRoot) {
+                snprintf(fullPath, sizeof(fullPath), "/%s", file.name());
+            } else {
+                snprintf(fullPath, sizeof(fullPath), "%s/%s", dirname, file.name());
+            }
+            if (file.isDirectory()) {
+                Log.infoln("Directory: %s", fullPath);
+                listFilesWithDepth(fullPath, depth + 1);
+            } else {
+                Log.infoln("File: %s, Size: %u", fullPath, static_cast<unsigned int>(file.size()));
+            }
+            file = root.openNextFile();
+        }
     }
-}
 } // namespace
 
 void LittleFSHelper::listFilesRecursively(const char *dirname) {

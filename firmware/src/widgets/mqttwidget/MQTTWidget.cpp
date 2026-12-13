@@ -8,123 +8,123 @@
 #include <stdlib.h>
 
 namespace {
-constexpr unsigned long SETUP_DRAW_GRACE_MS = 150;
-constexpr unsigned long AUTO_HISTORY_INTERVAL_MS = 60000UL;
-constexpr size_t MAX_GRAPH_POINTS = 40;
-constexpr size_t MAX_AUTO_HISTORY_SERIES = 16;
+    constexpr unsigned long SETUP_DRAW_GRACE_MS = 150;
+    constexpr unsigned long AUTO_HISTORY_INTERVAL_MS = 60000UL;
+    constexpr size_t MAX_GRAPH_POINTS = 40;
+    constexpr size_t MAX_AUTO_HISTORY_SERIES = 16;
 
-constexpr int ARC_OUTER_R = 119;
-constexpr int ARC_INNER_R = 110;
-constexpr int ARC_CLEAR_INNER_R = 106;
-constexpr int ARC_SAFE_CLEAR_R = 106;
-constexpr uint16_t DEFAULT_ARC_BG = 0x2945; // subtle dark grey track
+    constexpr int ARC_OUTER_R = 119;
+    constexpr int ARC_INNER_R = 110;
+    constexpr int ARC_CLEAR_INNER_R = 106;
+    constexpr int ARC_SAFE_CLEAR_R = 106;
+    constexpr uint16_t DEFAULT_ARC_BG = 0x2945; // subtle dark grey track
 
-// Vector icon zone (centered at top of orb, well inside ARC_SAFE_CLEAR_R)
-constexpr int ICON_CX = 120;
-constexpr int ICON_CY = 34;
-constexpr int ICON_CLEAR_TOP = 17;
-constexpr int ICON_CLEAR_BOTTOM = 51;
+    // Vector icon zone (centered at top of orb, well inside ARC_SAFE_CLEAR_R)
+    constexpr int ICON_CX = 120;
+    constexpr int ICON_CY = 34;
+    constexpr int ICON_CLEAR_TOP = 17;
+    constexpr int ICON_CLEAR_BOTTOM = 51;
 
-// Page indicator dots strip (centered near bottom, inside ARC_INNER_R)
-constexpr int DOTS_CY = 222;
-constexpr int DOTS_CLEAR_TOP = 216;
-constexpr int DOTS_CLEAR_BOTTOM = 229;
+    // Page indicator dots strip (centered near bottom, inside ARC_INNER_R)
+    constexpr int DOTS_CY = 222;
+    constexpr int DOTS_CLEAR_TOP = 216;
+    constexpr int DOTS_CLEAR_BOTTOM = 229;
 
-// Lower-orb graph bounding box (comfortably inside ARC_INNER_R = 110)
-constexpr int GRAPH_X = 52;
-constexpr int GRAPH_W = 136;
-constexpr int GRAPH_Y = 154;
-constexpr int GRAPH_H = 40;
-constexpr int GRAPH_PAD = 4;
+    // Lower-orb graph bounding box (comfortably inside ARC_INNER_R = 110)
+    constexpr int GRAPH_X = 52;
+    constexpr int GRAPH_W = 136;
+    constexpr int GRAPH_Y = 154;
+    constexpr int GRAPH_H = 40;
+    constexpr int GRAPH_PAD = 4;
 
-bool computeLineClearBand(int targetY, int targetSize, int other1Y, int other1Size, bool other1Present, int other2Y, int other2Size, bool other2Present, int &clearTop, int &clearBottom) {
-    int halfH = (targetSize * 85) / 100 + 6;
-    clearTop = max(0, targetY - halfH);
-    clearBottom = min(ScreenHeight, targetY + halfH);
+    bool computeLineClearBand(int targetY, int targetSize, int other1Y, int other1Size, bool other1Present, int other2Y, int other2Size, bool other2Present, int &clearTop, int &clearBottom) {
+        int halfH = (targetSize * 85) / 100 + 6;
+        clearTop = max(0, targetY - halfH);
+        clearBottom = min(ScreenHeight, targetY + halfH);
 
-    auto clampAgainst = [&](int otherY, int otherSize, bool present) -> bool {
-        if (!present) {
+        auto clampAgainst = [&](int otherY, int otherSize, bool present) -> bool {
+            if (!present) {
+                return true;
+            }
+            int totalSize = max(1, otherSize + targetSize);
+            if (otherY < targetY) {
+                int split = otherY + ((targetY - otherY) * otherSize) / totalSize;
+                if (split >= targetY - (targetSize * 55) / 100) {
+                    return false;
+                }
+                clearTop = max(clearTop, split);
+            } else if (otherY > targetY) {
+                int split = targetY + ((otherY - targetY) * targetSize) / totalSize;
+                if (split <= targetY + (targetSize * 55) / 100) {
+                    return false;
+                }
+                clearBottom = min(clearBottom, split);
+            } else {
+                return false;
+            }
             return true;
-        }
-        int totalSize = max(1, otherSize + targetSize);
-        if (otherY < targetY) {
-            int split = otherY + ((targetY - otherY) * otherSize) / totalSize;
-            if (split >= targetY - (targetSize * 55) / 100) {
-                return false;
-            }
-            clearTop = max(clearTop, split);
-        } else if (otherY > targetY) {
-            int split = targetY + ((otherY - targetY) * targetSize) / totalSize;
-            if (split <= targetY + (targetSize * 55) / 100) {
-                return false;
-            }
-            clearBottom = min(clearBottom, split);
-        } else {
+        };
+
+        if (!clampAgainst(other1Y, other1Size, other1Present)) {
             return false;
+        }
+        if (!clampAgainst(other2Y, other2Size, other2Present)) {
+            return false;
+        }
+        return clearBottom > clearTop;
+    }
+
+    void clearBandArea(ScreenManager &manager, int yTop, int yBottom, bool avoidArc, uint16_t bgColor) {
+        if (yBottom <= yTop) {
+            return;
+        }
+        if (!avoidArc) {
+            manager.fillRect(0, yTop, ScreenWidth, yBottom - yTop, bgColor);
+            return;
+        }
+        // Clear row-by-row to the exact circular chord inside ARC_SAFE_CLEAR_R so wide strings leave no edge artifacts
+        for (int y = yTop; y < yBottom; y++) {
+            int dy = abs(y - ScreenCenterY);
+            if (dy >= ARC_SAFE_CLEAR_R) {
+                continue;
+            }
+            int dx = static_cast<int>(sqrtf(static_cast<float>(ARC_SAFE_CLEAR_R * ARC_SAFE_CLEAR_R - dy * dy)));
+            if (dx > 0) {
+                manager.fillRect(ScreenCenterX - dx, y, dx * 2, 1, bgColor);
+            }
+        }
+    }
+
+    bool parseLeadingFloat(const String &str, float &outVal) {
+        String cleaned;
+        cleaned.reserve(str.length());
+        for (unsigned int i = 0; i < str.length(); i++) {
+            char c = str.charAt(i);
+            if (c != ',') {
+                cleaned += c;
+            }
+        }
+        const char *start = cleaned.c_str();
+        char *endPtr = nullptr;
+        float v = strtof(start, &endPtr);
+        if (endPtr == start || isnan(v) || isinf(v)) {
+            return false;
+        }
+        outVal = v;
+        return true;
+    }
+
+    bool floatVectorsEqual(const std::vector<float> &a, const std::vector<float> &b) {
+        if (a.size() != b.size()) {
+            return false;
+        }
+        for (size_t i = 0; i < a.size(); i++) {
+            if (fabsf(a[i] - b[i]) > 0.0005f) {
+                return false;
+            }
         }
         return true;
-    };
-
-    if (!clampAgainst(other1Y, other1Size, other1Present)) {
-        return false;
     }
-    if (!clampAgainst(other2Y, other2Size, other2Present)) {
-        return false;
-    }
-    return clearBottom > clearTop;
-}
-
-void clearBandArea(ScreenManager &manager, int yTop, int yBottom, bool avoidArc, uint16_t bgColor) {
-    if (yBottom <= yTop) {
-        return;
-    }
-    if (!avoidArc) {
-        manager.fillRect(0, yTop, ScreenWidth, yBottom - yTop, bgColor);
-        return;
-    }
-    // Clear row-by-row to the exact circular chord inside ARC_SAFE_CLEAR_R so wide strings leave no edge artifacts
-    for (int y = yTop; y < yBottom; y++) {
-        int dy = abs(y - ScreenCenterY);
-        if (dy >= ARC_SAFE_CLEAR_R) {
-            continue;
-        }
-        int dx = static_cast<int>(sqrtf(static_cast<float>(ARC_SAFE_CLEAR_R * ARC_SAFE_CLEAR_R - dy * dy)));
-        if (dx > 0) {
-            manager.fillRect(ScreenCenterX - dx, y, dx * 2, 1, bgColor);
-        }
-    }
-}
-
-bool parseLeadingFloat(const String &str, float &outVal) {
-    String cleaned;
-    cleaned.reserve(str.length());
-    for (unsigned int i = 0; i < str.length(); i++) {
-        char c = str.charAt(i);
-        if (c != ',') {
-            cleaned += c;
-        }
-    }
-    const char *start = cleaned.c_str();
-    char *endPtr = nullptr;
-    float v = strtof(start, &endPtr);
-    if (endPtr == start || isnan(v) || isinf(v)) {
-        return false;
-    }
-    outVal = v;
-    return true;
-}
-
-bool floatVectorsEqual(const std::vector<float> &a, const std::vector<float> &b) {
-    if (a.size() != b.size()) {
-        return false;
-    }
-    for (size_t i = 0; i < a.size(); i++) {
-        if (fabsf(a[i] - b[i]) > 0.0005f) {
-            return false;
-        }
-    }
-    return true;
-}
 } // namespace
 
 bool OrbDialConfig::equals(const OrbDialConfig &other) const {
@@ -981,8 +981,8 @@ void MQTTWidget::callback(char *topic, byte *payload, unsigned int length) {
             while (start <= pathStr.size() && !fieldValue.isNull()) {
                 size_t dot = pathStr.find('.', start);
                 std::string token = (dot == std::string::npos)
-                    ? pathStr.substr(start)
-                    : pathStr.substr(start, dot - start);
+                                        ? pathStr.substr(start)
+                                        : pathStr.substr(start, dot - start);
 
                 size_t bracket = token.find('[');
                 if (bracket != std::string::npos) {
@@ -1780,8 +1780,8 @@ void MQTTWidget::drawOrb(int orbid, bool forceFull) {
     String effectiveSub = graphActive ? String("") : orb->currentSub;
 
     int arcSweep = (!orb->dial.enabled && orb->arcPercent >= 0.0f)
-        ? constrain(static_cast<int>(roundf(constrain(orb->arcPercent, 0.0f, 100.0f) * 3.6f)), 0, 360)
-        : -1;
+                       ? constrain(static_cast<int>(roundf(constrain(orb->arcPercent, 0.0f, 100.0f) * 3.6f)), 0, 360)
+                       : -1;
     uint16_t effArcColor = orb->hasCustomArcColor ? orb->arcColor : orb->orbTextColor;
     uint16_t effGraphColor = orb->hasCustomGraphColor ? orb->graphColor : orb->orbTextColor;
     uint16_t effIconColor = orb->hasCustomIconColor ? orb->iconColor : orb->orbTextColor;

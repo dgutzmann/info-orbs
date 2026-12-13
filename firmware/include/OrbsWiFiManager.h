@@ -100,17 +100,25 @@ public:
                         pitem = FPSTR(HTTP_FORM_PARAM);
                         break;
                     }
-                    if (tok_I) pitem.replace(FPSTR(T_I), String(FPSTR(S_parampre)) + String(i));
-                    if (tok_i) pitem.replace(FPSTR(T_i), _params[i]->getID());
-                    if (tok_n) pitem.replace(FPSTR(T_n), _params[i]->getID());
-                    if (tok_p) pitem.replace(FPSTR(T_p), FPSTR(T_t));
+                    if (tok_I)
+                        pitem.replace(FPSTR(T_I), String(FPSTR(S_parampre)) + String(i));
+                    if (tok_i)
+                        pitem.replace(FPSTR(T_i), _params[i]->getID());
+                    if (tok_n)
+                        pitem.replace(FPSTR(T_n), _params[i]->getID());
+                    if (tok_p)
+                        pitem.replace(FPSTR(T_p), FPSTR(T_t));
                     snprintf(valLength, sizeof(valLength), "%d", _params[i]->getValueLength());
-                    if (tok_l) pitem.replace(FPSTR(T_l), valLength);
+                    if (tok_l)
+                        pitem.replace(FPSTR(T_l), valLength);
                     // Substitute trusted custom HTML ({c}) before user-controlled label/value
                     // so stored values containing "{c}" cannot trigger secondary token expansion.
-                    if (tok_c) pitem.replace(FPSTR(T_c), _params[i]->getCustomHTML());
-                    if (tok_t) pitem.replace(FPSTR(T_t), escapeHtmlAttr(_params[i]->getLabel()));
-                    if (tok_v) pitem.replace(FPSTR(T_v), escapeHtmlAttr(_params[i]->getValue()));
+                    if (tok_c)
+                        pitem.replace(FPSTR(T_c), _params[i]->getCustomHTML());
+                    if (tok_t)
+                        pitem.replace(FPSTR(T_t), escapeHtmlAttr(_params[i]->getLabel()));
+                    if (tok_v)
+                        pitem.replace(FPSTR(T_v), escapeHtmlAttr(_params[i]->getValue()));
                 } else {
                     pitem = _params[i]->getCustomHTML();
                 }

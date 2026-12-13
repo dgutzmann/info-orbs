@@ -210,8 +210,10 @@ void WeatherWidget::drawSunArc(int displayIndex) {
         long elapsed = (utcNow > sunset) ? static_cast<long>(utcNow - sunset) : static_cast<long>(utcNow + 86400L - sunset);
         progress = static_cast<float>(elapsed) / static_cast<float>(nightLen);
     }
-    if (progress < 0.0f) progress = 0.0f;
-    if (progress > 1.0f) progress = 1.0f;
+    if (progress < 0.0f)
+        progress = 0.0f;
+    if (progress > 1.0f)
+        progress = 1.0f;
 
     uint16_t trackColor = (m_screenMode == Light) ? m_manager.color565(210, 210, 210) : m_manager.color565(45, 45, 52);
     uint16_t arcColor = isDay ? m_manager.color565(255, 167, 38) : m_manager.color565(92, 138, 224);
@@ -321,8 +323,10 @@ void WeatherWidget::drawTempRangeArc(int displayIndex) {
     }
 
     float t = (cur - low) / (high - low);
-    if (t < 0.0f) t = 0.0f;
-    if (t > 1.0f) t = 1.0f;
+    if (t < 0.0f)
+        t = 0.0f;
+    if (t > 1.0f)
+        t = 1.0f;
 
     uint16_t coolColor = m_manager.color565(41, 182, 246);
     uint16_t midColor = m_manager.color565(255, 183, 77);
@@ -374,8 +378,10 @@ void WeatherWidget::weatherText(int displayIndex) {
 void WeatherWidget::drawWindCompass(int displayIndex, int cx, int cy) {
     float deg = model.getWindDeg();
     float spd = model.getWindSpeed();
-    while (deg < 0.0f) deg += 360.0f;
-    while (deg >= 360.0f) deg -= 360.0f;
+    while (deg < 0.0f)
+        deg += 360.0f;
+    while (deg >= 360.0f)
+        deg -= 360.0f;
 
     static const char *const kCardinals[8] = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
     int idx = static_cast<int>(floorf((deg + 22.5f) / 45.0f)) % 8;
@@ -452,8 +458,10 @@ void WeatherWidget::threeDayWeather(int displayIndex) {
             m_manager.fillRect(barX, barY, barW, barH, dividerColor);
             if (hasChance) {
                 int fillW = static_cast<int>(roundf((pct / 100.0f) * barW));
-                if (fillW < 2) fillW = 2;
-                if (fillW > barW) fillW = barW;
+                if (fillW < 2)
+                    fillW = 2;
+                if (fillW > barW)
+                    fillW = barW;
                 m_manager.fillRect(barX, barY, fillW, barH, rainColor);
             }
         }
@@ -483,8 +491,10 @@ void WeatherWidget::threeDayWeather(int displayIndex) {
             m_manager.drawString(spdStr, x, 140, spdFont, Align::MiddleCenter, (spd != NaN) ? windColor : mutedColor, m_backgroundColor);
 
             if (deg != NaN) {
-                while (deg < 0.0f) deg += 360.0f;
-                while (deg >= 360.0f) deg -= 360.0f;
+                while (deg < 0.0f)
+                    deg += 360.0f;
+                while (deg >= 360.0f)
+                    deg -= 360.0f;
                 int idx = static_cast<int>(floorf((deg + 22.5f) / 45.0f)) % 8;
                 m_manager.drawString(kCardinals[idx], x, 168, 18, Align::MiddleCenter, mutedColor, m_backgroundColor);
             }

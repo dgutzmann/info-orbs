@@ -192,8 +192,10 @@ WeatherDataModel &WeatherDataModel::setDayPrecip(int num, float pct) {
         return *this;
     }
     if (pct != NaN) {
-        if (pct < 0.0f) pct = 0.0f;
-        if (pct > 100.0f) pct = 100.0f;
+        if (pct < 0.0f)
+            pct = 0.0f;
+        if (pct > 100.0f)
+            pct = 100.0f;
     }
     if (m_daysPrecip[num] != pct) {
         m_daysPrecip[num] = pct;

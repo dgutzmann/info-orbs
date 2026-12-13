@@ -70,8 +70,8 @@ void GlobalTime::updateTime(bool force) {
         // NTP time is valid
         time_t currentEpoch = m_timeClient->getEpochTime();
         unsigned long utcEpoch = (m_timeZoneOffset != -1)
-            ? static_cast<unsigned long>(currentEpoch - m_timeZoneOffset)
-            : static_cast<unsigned long>(currentEpoch);
+                                     ? static_cast<unsigned long>(currentEpoch - m_timeZoneOffset)
+                                     : static_cast<unsigned long>(currentEpoch);
         if (m_posixTz != nullptr) {
             unsigned long currentMinute = utcEpoch / 60UL;
             if (m_timeZoneOffset == -1 || force || currentMinute != m_lastPosixCheckMinute) {
@@ -220,8 +220,8 @@ void GlobalTime::getTimeZoneOffsetFromAPI() {
             if (doc["hasDayLightSaving"].as<bool>()) {
                 bool dstActive = doc["isDayLightSavingActive"].as<bool>();
                 String dstTransition = dstActive
-                    ? doc["dstInterval"]["dstEnd"].as<String>()
-                    : doc["dstInterval"]["dstStart"].as<String>();
+                                           ? doc["dstInterval"]["dstEnd"].as<String>()
+                                           : doc["dstInterval"]["dstStart"].as<String>();
 
                 if (dstTransition.length() >= 19 && dstTransition != "null") {
                     int yearVal = dstTransition.substring(0, 4).toInt();

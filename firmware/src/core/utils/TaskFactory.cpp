@@ -8,31 +8,31 @@
 #include <WiFi.h>
 
 namespace {
-class ScopedDrawTlsLock {
-public:
-    explicit ScopedDrawTlsLock(bool enabled) : m_enabled(enabled) {
-        lock();
-    }
-    void lock() {
-        if (m_enabled && !m_locked && drawTlsMutex != nullptr) {
-            // Wait for any in-progress Core 1 drawCurrent() (<= 500 ms) to finish before mbedTLS allocates ~50 KB
-            m_locked = (xSemaphoreTake(drawTlsMutex, pdMS_TO_TICKS(1500)) == pdTRUE);
+    class ScopedDrawTlsLock {
+    public:
+        explicit ScopedDrawTlsLock(bool enabled) : m_enabled(enabled) {
+            lock();
         }
-    }
-    void unlock() {
-        if (m_locked && drawTlsMutex != nullptr) {
-            xSemaphoreGive(drawTlsMutex);
-            m_locked = false;
+        void lock() {
+            if (m_enabled && !m_locked && drawTlsMutex != nullptr) {
+                // Wait for any in-progress Core 1 drawCurrent() (<= 500 ms) to finish before mbedTLS allocates ~50 KB
+                m_locked = (xSemaphoreTake(drawTlsMutex, pdMS_TO_TICKS(1500)) == pdTRUE);
+            }
         }
-    }
-    ~ScopedDrawTlsLock() {
-        unlock();
-    }
+        void unlock() {
+            if (m_locked && drawTlsMutex != nullptr) {
+                xSemaphoreGive(drawTlsMutex);
+                m_locked = false;
+            }
+        }
+        ~ScopedDrawTlsLock() {
+            unlock();
+        }
 
-private:
-    bool m_enabled = false;
-    bool m_locked = false;
-};
+    private:
+        bool m_enabled = false;
+        bool m_locked = false;
+    };
 } // namespace
 
 String HttpSession::extractOrigin(const String &url) {
@@ -387,96 +387,96 @@ int HttpSession::getBinary(
                     allocOk = false;
                 }
                 if (allocOk) {
-                WiFiClient *stream = m_http->getStreamPtr();
-                std::unique_ptr<uint8_t[]> buf(new (std::nothrow) uint8_t[512]);
-                if (!stream || !buf) {
-                    outData.clear();
-                    httpCode = !stream ? HTTPC_ERROR_CONNECTION_LOST : -101;
-                } else {
-                int remaining = contentLen; // -1 if unknown
-                unsigned long lastDataMs = millis();
-                unsigned int chunks = 0;
-
-                while ((remaining > 0 || remaining == -1) && (m_http->connected() || stream->available() > 0)) {
-                    if (isCanceled && isCanceled()) {
+                    WiFiClient *stream = m_http->getStreamPtr();
+                    std::unique_ptr<uint8_t[]> buf(new (std::nothrow) uint8_t[512]);
+                    if (!stream || !buf) {
                         outData.clear();
-                        httpCode = -105;
-                        break;
-                    }
-                    size_t avail = stream->available();
-                    size_t toRead = (avail > 0) ? min<size_t>(avail, 512) : 512;
-                    if (remaining > 0 && toRead > static_cast<size_t>(remaining)) {
-                        toRead = static_cast<size_t>(remaining);
-                    }
-                    // Call stream->read() directly even if available() == 0 so WiFiClientSecure advances mbedtls_ssl_read()
-                    int bytesRead = stream->read(buf.get(), toRead);
-                    if (bytesRead > 0) {
-                        size_t nextSize = outData.size() + static_cast<size_t>(bytesRead);
-                        if (nextSize > maxBytes) {
-                            Log.warningln("HTTP binary fetch exceeded maxBytes during stream");
-                            outData.clear();
-                            httpCode = -100;
-                            break;
-                        }
-                        if (nextSize > outData.capacity()) {
-                            size_t growTo = max(nextSize, outData.capacity() * 2);
-                            if (ESP.getFreeHeap() < growTo + MIN_HEAP_HEADROOM || ESP.getMaxAllocHeap() < growTo + 8192) {
-                                Log.warningln("HTTP binary fetch aborted (low heap during stream)");
+                        httpCode = !stream ? HTTPC_ERROR_CONNECTION_LOST : -101;
+                    } else {
+                        int remaining = contentLen; // -1 if unknown
+                        unsigned long lastDataMs = millis();
+                        unsigned int chunks = 0;
+
+                        while ((remaining > 0 || remaining == -1) && (m_http->connected() || stream->available() > 0)) {
+                            if (isCanceled && isCanceled()) {
                                 outData.clear();
-                                httpCode = -101;
+                                httpCode = -105;
                                 break;
                             }
+                            size_t avail = stream->available();
+                            size_t toRead = (avail > 0) ? min<size_t>(avail, 512) : 512;
+                            if (remaining > 0 && toRead > static_cast<size_t>(remaining)) {
+                                toRead = static_cast<size_t>(remaining);
+                            }
+                            // Call stream->read() directly even if available() == 0 so WiFiClientSecure advances mbedtls_ssl_read()
+                            int bytesRead = stream->read(buf.get(), toRead);
+                            if (bytesRead > 0) {
+                                size_t nextSize = outData.size() + static_cast<size_t>(bytesRead);
+                                if (nextSize > maxBytes) {
+                                    Log.warningln("HTTP binary fetch exceeded maxBytes during stream");
+                                    outData.clear();
+                                    httpCode = -100;
+                                    break;
+                                }
+                                if (nextSize > outData.capacity()) {
+                                    size_t growTo = max(nextSize, outData.capacity() * 2);
+                                    if (ESP.getFreeHeap() < growTo + MIN_HEAP_HEADROOM || ESP.getMaxAllocHeap() < growTo + 8192) {
+                                        Log.warningln("HTTP binary fetch aborted (low heap during stream)");
+                                        outData.clear();
+                                        httpCode = -101;
+                                        break;
+                                    }
+                                }
+                                try {
+                                    outData.insert(outData.end(), buf.get(), buf.get() + bytesRead);
+                                } catch (const std::bad_alloc &) {
+                                    Log.warningln("HTTP binary fetch aborted (OOM during stream)");
+                                    outData.clear();
+                                    httpCode = -101;
+                                    break;
+                                }
+                                if (remaining > 0) {
+                                    remaining -= bytesRead;
+                                }
+                                lastDataMs = millis();
+                                if ((++chunks & 7U) == 0) {
+                                    vTaskDelay(1);
+                                }
+                            } else {
+                                if (!stream->connected() && stream->available() <= 0) {
+                                    break;
+                                }
+                                if (millis() - lastDataMs > 8000UL) {
+                                    Log.warningln("HTTP binary fetch read timeout (%u/%d B)",
+                                                  static_cast<unsigned int>(outData.size()), contentLen);
+                                    httpCode = HTTPC_ERROR_READ_TIMEOUT;
+                                    break;
+                                }
+                                vTaskDelay(pdMS_TO_TICKS(10));
+                            }
                         }
-                        try {
-                            outData.insert(outData.end(), buf.get(), buf.get() + bytesRead);
-                        } catch (const std::bad_alloc &) {
-                            Log.warningln("HTTP binary fetch aborted (OOM during stream)");
-                            outData.clear();
-                            httpCode = -101;
-                            break;
-                        }
-                        if (remaining > 0) {
-                            remaining -= bytesRead;
-                        }
-                        lastDataMs = millis();
-                        if ((++chunks & 7U) == 0) {
-                            vTaskDelay(1);
-                        }
-                    } else {
-                        if (!stream->connected() && stream->available() <= 0) {
-                            break;
-                        }
-                        if (millis() - lastDataMs > 8000UL) {
-                            Log.warningln("HTTP binary fetch read timeout (%u/%d B)",
-                                          static_cast<unsigned int>(outData.size()), contentLen);
-                            httpCode = HTTPC_ERROR_READ_TIMEOUT;
-                            break;
-                        }
-                        vTaskDelay(pdMS_TO_TICKS(10));
-                    }
-                }
 
-                if (httpCode == HTTP_CODE_OK && outData.empty()) {
-                    httpCode = -104;
-                } else if (httpCode == HTTP_CODE_OK && contentLen > 0 && remaining > 0) {
-                    Log.warningln("HTTP binary fetch truncated (%u/%d B)",
-                                  static_cast<unsigned int>(outData.size()), contentLen);
-                    outData.clear();
-                    httpCode = HTTPC_ERROR_CONNECTION_LOST;
-                } else if (httpCode == HTTP_CODE_OK) {
-                    keepOpen = (allowReuse && contentLen > 0 && remaining == 0);
-                    if (keepOpen) {
-                        m_reuseCount++;
+                        if (httpCode == HTTP_CODE_OK && outData.empty()) {
+                            httpCode = -104;
+                        } else if (httpCode == HTTP_CODE_OK && contentLen > 0 && remaining > 0) {
+                            Log.warningln("HTTP binary fetch truncated (%u/%d B)",
+                                          static_cast<unsigned int>(outData.size()), contentLen);
+                            outData.clear();
+                            httpCode = HTTPC_ERROR_CONNECTION_LOST;
+                        } else if (httpCode == HTTP_CODE_OK) {
+                            keepOpen = (allowReuse && contentLen > 0 && remaining == 0);
+                            if (keepOpen) {
+                                m_reuseCount++;
+                            }
+                            Log.infoln("Fetched %u bytes into RAM (%l ms, reused=%d, freeHeap=%u)",
+                                       static_cast<unsigned int>(outData.size()),
+                                       millis() - reqStart,
+                                       wasReused ? 1 : 0,
+                                       static_cast<unsigned int>(ESP.getFreeHeap()));
+                        } else {
+                            outData.clear();
+                        }
                     }
-                    Log.infoln("Fetched %u bytes into RAM (%l ms, reused=%d, freeHeap=%u)",
-                               static_cast<unsigned int>(outData.size()),
-                               millis() - reqStart,
-                               wasReused ? 1 : 0,
-                               static_cast<unsigned int>(ESP.getFreeHeap()));
-                } else {
-                    outData.clear();
-                }
-                }
                 }
             }
         } else {

@@ -200,8 +200,7 @@ constexpr Translation t_nightSchedule = {
 
 constexpr TranslationMulti<2> t_nightSchedules = {
     {"Fixed Hours", "Feste Uhrzeiten", "Heures fixes"},
-    {"Sunrise / Sunset", "Sonnenauf-/untergang", "Lever / Coucher du soleil"}
-};
+    {"Sunrise / Sunset", "Sonnenauf-/untergang", "Lever / Coucher du soleil"}};
 
 constexpr Translation t_nightSunOffset = {
     "Sun Offset [min, -120..120]", // EN

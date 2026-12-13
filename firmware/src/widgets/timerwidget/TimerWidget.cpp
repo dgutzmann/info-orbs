@@ -4,20 +4,20 @@
 #include <cmath>
 
 namespace {
-constexpr uint8_t ALL_ORBS_MASK = 0x1F;
-constexpr unsigned long DONE_AUTO_ADVANCE_MS = 5000UL;
-constexpr int ORB_CENTRE = 120;
-constexpr int DIGIT_ORBS[4] = {0, 1, 3, 4};
+    constexpr uint8_t ALL_ORBS_MASK = 0x1F;
+    constexpr unsigned long DONE_AUTO_ADVANCE_MS = 5000UL;
+    constexpr int ORB_CENTRE = 120;
+    constexpr int DIGIT_ORBS[4] = {0, 1, 3, 4};
 
-int clampInt(int value, int minVal, int maxVal) {
-    if (value < minVal) {
-        return minVal;
+    int clampInt(int value, int minVal, int maxVal) {
+        if (value < minVal) {
+            return minVal;
+        }
+        if (value > maxVal) {
+            return maxVal;
+        }
+        return value;
     }
-    if (value > maxVal) {
-        return maxVal;
-    }
-    return value;
-}
 } // namespace
 
 TimerWidget::TimerWidget(ScreenManager &manager, ConfigManager &config)

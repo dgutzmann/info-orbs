@@ -13,6 +13,7 @@
 #include <TimeLib.h>
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
+#include <algorithm>
 #include <esp_debug_helpers.h>
 #include <esp_freertos_hooks.h>
 #include <esp_ota_ops.h>
@@ -20,110 +21,109 @@
 #include <esp_system.h>
 #include <esp_task_wdt.h>
 #include <nvs_flash.h>
-#include <xtensa/xtensa_context.h>
-#include <algorithm>
 #include <vector>
+#include <xtensa/xtensa_context.h>
 
 namespace {
-bool isSafeLittleFsPath(const String &path) {
-    return path.startsWith("/") && path.indexOf("..") == -1 && path.indexOf('\\') == -1;
-}
+    bool isSafeLittleFsPath(const String &path) {
+        return path.startsWith("/") && path.indexOf("..") == -1 && path.indexOf('\\') == -1;
+    }
 
-String normalizeDir(String dir) {
-    if (dir.isEmpty()) {
-        return "/";
+    String normalizeDir(String dir) {
+        if (dir.isEmpty()) {
+            return "/";
+        }
+        if (!dir.startsWith("/")) {
+            dir = "/" + dir;
+        }
+        while (dir.indexOf("//") != -1) {
+            dir.replace("//", "/");
+        }
+        if (!dir.endsWith("/")) {
+            dir += "/";
+        }
+        return dir;
     }
-    if (!dir.startsWith("/")) {
-        dir = "/" + dir;
-    }
-    while (dir.indexOf("//") != -1) {
-        dir.replace("//", "/");
-    }
-    if (!dir.endsWith("/")) {
-        dir += "/";
-    }
-    return dir;
-}
 
-String stripTrailingSlash(String dir) {
-    while (dir.length() > 1 && dir.endsWith("/")) {
-        dir.remove(dir.length() - 1);
+    String stripTrailingSlash(String dir) {
+        while (dir.length() > 1 && dir.endsWith("/")) {
+            dir.remove(dir.length() - 1);
+        }
+        return dir;
     }
-    return dir;
-}
 
-String escapeHtml(const String &input) {
-    String out;
-    out.reserve(input.length());
-    for (size_t i = 0; i < input.length(); i++) {
-        char c = input.charAt(i);
-        switch (c) {
-        case '&':
-            out += "&amp;";
-            break;
-        case '<':
-            out += "&lt;";
-            break;
-        case '>':
-            out += "&gt;";
-            break;
-        case '"':
-            out += "&quot;";
-            break;
-        case '\'':
-            out += "&#39;";
-            break;
+    String escapeHtml(const String &input) {
+        String out;
+        out.reserve(input.length());
+        for (size_t i = 0; i < input.length(); i++) {
+            char c = input.charAt(i);
+            switch (c) {
+            case '&':
+                out += "&amp;";
+                break;
+            case '<':
+                out += "&lt;";
+                break;
+            case '>':
+                out += "&gt;";
+                break;
+            case '"':
+                out += "&quot;";
+                break;
+            case '\'':
+                out += "&#39;";
+                break;
+            default:
+                out += c;
+                break;
+            }
+        }
+        return out;
+    }
+
+    const char *resetReasonToString(esp_reset_reason_t reason) {
+        switch (reason) {
+        case ESP_RST_POWERON:
+            return "POWERON";
+        case ESP_RST_EXT:
+            return "EXTERNAL";
+        case ESP_RST_SW:
+            return "SOFTWARE";
+        case ESP_RST_PANIC:
+            return "PANIC";
+        case ESP_RST_INT_WDT:
+            return "INT_WDT";
+        case ESP_RST_TASK_WDT:
+            return "TASK_WDT";
+        case ESP_RST_WDT:
+            return "WDT";
+        case ESP_RST_DEEPSLEEP:
+            return "DEEPSLEEP";
+        case ESP_RST_BROWNOUT:
+            return "BROWNOUT";
+        case ESP_RST_SDIO:
+            return "SDIO";
         default:
-            out += c;
-            break;
+            return "UNKNOWN";
         }
     }
-    return out;
-}
 
-const char *resetReasonToString(esp_reset_reason_t reason) {
-    switch (reason) {
-    case ESP_RST_POWERON:
-        return "POWERON";
-    case ESP_RST_EXT:
-        return "EXTERNAL";
-    case ESP_RST_SW:
-        return "SOFTWARE";
-    case ESP_RST_PANIC:
-        return "PANIC";
-    case ESP_RST_INT_WDT:
-        return "INT_WDT";
-    case ESP_RST_TASK_WDT:
-        return "TASK_WDT";
-    case ESP_RST_WDT:
-        return "WDT";
-    case ESP_RST_DEEPSLEEP:
-        return "DEEPSLEEP";
-    case ESP_RST_BROWNOUT:
-        return "BROWNOUT";
-    case ESP_RST_SDIO:
-        return "SDIO";
-    default:
-        return "UNKNOWN";
+    std::string formatHourMinute(int hour, int minute) {
+        char buf[6];
+        snprintf(buf, sizeof(buf), "%02d:%02d", constrain(hour, 0, 23), constrain(minute, 0, 59));
+        return std::string(buf);
     }
-}
 
-std::string formatHourMinute(int hour, int minute) {
-    char buf[6];
-    snprintf(buf, sizeof(buf), "%02d:%02d", constrain(hour, 0, 23), constrain(minute, 0, 59));
-    return std::string(buf);
-}
-
-int parseTimeToMinutes(const std::string &hhmm, int fallbackHour) {
-    int h = fallbackHour;
-    int m = 0;
-    if (sscanf(hhmm.c_str(), "%d:%d", &h, &m) >= 1) {
-        if (h >= 0 && h <= 23 && m >= 0 && m <= 59) {
-            return h * 60 + m;
+    int parseTimeToMinutes(const std::string &hhmm, int fallbackHour) {
+        int h = fallbackHour;
+        int m = 0;
+        if (sscanf(hhmm.c_str(), "%d:%d", &h, &m) >= 1) {
+            if (h >= 0 && h <= 23 && m >= 0 && m <= 59) {
+                return h * 60 + m;
+            }
         }
+        return constrain(fallbackHour, 0, 23) * 60;
     }
-    return constrain(fallbackHour, 0, 23) * 60;
-}
 } // namespace
 
 static Button buttonLeft;
@@ -755,137 +755,137 @@ void MainHelper::setupStartupWidget() {
 }
 
 namespace {
-void drawHudOrb(int orb, bool selected) {
-    if (!s_screenManager) {
-        return;
-    }
-    s_screenManager->selectScreen(orb);
-    s_screenManager->fillScreen(TFT_BLACK);
-
-    uint16_t trackCol = s_screenManager->color565(36, 42, 52);
-    uint16_t selCol = s_screenManager->color565(31, 163, 236);
-    uint16_t mutedCol = s_screenManager->color565(139, 148, 158);
-    uint16_t accent = selCol;
-    if (orb == 0) {
-        accent = s_screenManager->color565(255, 180, 0); // Amber
-    } else if (orb == 1) {
-        accent = s_widgetLocked ? s_screenManager->color565(255, 146, 43) : s_screenManager->color565(32, 213, 115);
-    } else if (orb == 2) {
-        accent = s_screenManager->color565(138, 120, 255); // Indigo
-    } else if (orb == 3) {
-        accent = s_screenManager->color565(56, 184, 245); // Sky
-    } else if (orb == 4) {
-        accent = s_screenManager->color565(255, 82, 82); // Red
-    }
-
-    if (orb == 0 && s_hudBrightEdit) {
-        int curPct = static_cast<int>(roundf(s_screenManager->getBrightness() * 100.0f / 255.0f));
-        uint32_t sweep = static_cast<uint32_t>(constrain(curPct, 0, 100)) * 360U / 100U;
-        s_screenManager->drawSmoothArc(120, 120, 117, 107, 0, 360, trackCol, TFT_BLACK, false);
-        if (sweep >= 360U) {
-            s_screenManager->drawSmoothArc(120, 120, 117, 107, 0, 360, accent, TFT_BLACK, false);
-        } else if (sweep > 0U) {
-            s_screenManager->drawSmoothArc(120, 120, 117, 107, 180U, (180U + sweep) % 360U, accent, TFT_BLACK, true);
+    void drawHudOrb(int orb, bool selected) {
+        if (!s_screenManager) {
+            return;
         }
-    } else {
-        s_screenManager->drawSmoothArc(120, 120, 117, selected ? 108 : 113, 0, 360, selected ? accent : trackCol, TFT_BLACK, false);
-    }
-    s_screenManager->setFont(DEFAULT_FONT);
+        s_screenManager->selectScreen(orb);
+        s_screenManager->fillScreen(TFT_BLACK);
 
-    const char *title = "";
-    String mainVal = "";
-    String subVal = "";
+        uint16_t trackCol = s_screenManager->color565(36, 42, 52);
+        uint16_t selCol = s_screenManager->color565(31, 163, 236);
+        uint16_t mutedCol = s_screenManager->color565(139, 148, 158);
+        uint16_t accent = selCol;
+        if (orb == 0) {
+            accent = s_screenManager->color565(255, 180, 0); // Amber
+        } else if (orb == 1) {
+            accent = s_widgetLocked ? s_screenManager->color565(255, 146, 43) : s_screenManager->color565(32, 213, 115);
+        } else if (orb == 2) {
+            accent = s_screenManager->color565(138, 120, 255); // Indigo
+        } else if (orb == 3) {
+            accent = s_screenManager->color565(56, 184, 245); // Sky
+        } else if (orb == 4) {
+            accent = s_screenManager->color565(255, 82, 82); // Red
+        }
 
-    if (orb == 0) {
-        title = s_hudBrightEdit ? "ADJUST" : "BRIGHT";
-        int pct = static_cast<int>(roundf(s_screenManager->getBrightness() * 100.0f / 255.0f));
-        mainVal = String(pct) + "%";
-        subVal = s_hudBrightEdit ? "< -1%   +1% >" : "TAP TO ADJUST";
-    } else if (orb == 1) {
-        title = s_widgetLocked ? "UNPIN" : "PIN VIEW";
-        mainVal = s_widgetLocked ? "LOCKED" : "AUTO";
-        subVal = s_widgetLocked ? "TAP UNLOCK" : "TAP LOCK";
-    } else if (orb == 2) {
-        title = "DISPLAY";
-        mainVal = "SLEEP";
-        subVal = "ANY BTN WAKES";
-    } else if (orb == 3) {
-        if (s_hudInfoView) {
-            if (s_hudInfoPage == 0) {
-                title = "NETWORK";
-                mainVal = WiFi.localIP().toString();
-                subVal = String(WiFi.RSSI()) + " dBm · " + WiFi.SSID();
-            } else if (s_hudInfoPage == 1) {
-                uint8_t c0 = getCoreLoadPct(0);
-                uint8_t c1 = getCoreLoadPct(1);
-                uint8_t tot = static_cast<uint8_t>((static_cast<uint16_t>(c0) + c1) / 2U);
-                title = "CPU LOAD";
-                mainVal = String(tot) + "%";
-                subVal = "C0 " + String(c0) + "%  C1 " + String(c1) + "%";
-            } else if (s_hudInfoPage == 2) {
-                uint32_t freeKb = ESP.getFreeHeap() / 1024U;
-                uint32_t maxKb = ESP.getMaxAllocHeap() / 1024U;
-                title = "MEMORY";
-                mainVal = String(freeKb) + " KB";
-                subVal = "MAX BLK " + String(maxKb) + " KB";
-            } else {
-                uint32_t up = millis() / 1000UL;
-                uint32_t h = up / 3600UL;
-                uint32_t m = (up % 3600UL) / 60UL;
-                title = "SYSTEM";
-                mainVal = String(h) + "h " + String(m) + "m";
-                subVal = String("v") + VERSION + " · " + resetReasonToString(esp_reset_reason());
+        if (orb == 0 && s_hudBrightEdit) {
+            int curPct = static_cast<int>(roundf(s_screenManager->getBrightness() * 100.0f / 255.0f));
+            uint32_t sweep = static_cast<uint32_t>(constrain(curPct, 0, 100)) * 360U / 100U;
+            s_screenManager->drawSmoothArc(120, 120, 117, 107, 0, 360, trackCol, TFT_BLACK, false);
+            if (sweep >= 360U) {
+                s_screenManager->drawSmoothArc(120, 120, 117, 107, 0, 360, accent, TFT_BLACK, false);
+            } else if (sweep > 0U) {
+                s_screenManager->drawSmoothArc(120, 120, 117, 107, 180U, (180U + sweep) % 360U, accent, TFT_BLACK, true);
             }
         } else {
-            title = "DEVICE";
-            mainVal = WiFi.localIP().toString();
-            subVal = "TAP FOR STATS";
+            s_screenManager->drawSmoothArc(120, 120, 117, selected ? 108 : 113, 0, 360, selected ? accent : trackCol, TFT_BLACK, false);
         }
-    } else {
-        title = "SYSTEM";
-        mainVal = "REBOOT";
-        subVal = "TAP RESTART";
-    }
+        s_screenManager->setFont(DEFAULT_FONT);
 
-    s_screenManager->setFontColor(selected ? accent : mutedCol, TFT_BLACK);
-    s_screenManager->drawFittedString(title, 120, 56, 130, 20, Align::MiddleCenter);
+        const char *title = "";
+        String mainVal = "";
+        String subVal = "";
 
-    s_screenManager->setFontColor(selected ? TFT_WHITE : s_screenManager->color565(190, 198, 208), TFT_BLACK);
-    s_screenManager->drawFittedString(mainVal, 120, 116, 186, (orb == 3 && (!s_hudInfoView || s_hudInfoPage == 0)) ? 24 : 38, Align::MiddleCenter);
-
-    s_screenManager->setFontColor(mutedCol, TFT_BLACK);
-    s_screenManager->drawFittedString(subVal, 120, 174, 150, 15, Align::MiddleCenter);
-
-    if (orb == 3 && s_hudInfoView) {
-        for (int p = 0; p < 4; p++) {
-            int cx = 120 - 27 + p * 18;
-            if (p == s_hudInfoPage) {
-                s_screenManager->fillCircle(cx, 202, 4, accent);
+        if (orb == 0) {
+            title = s_hudBrightEdit ? "ADJUST" : "BRIGHT";
+            int pct = static_cast<int>(roundf(s_screenManager->getBrightness() * 100.0f / 255.0f));
+            mainVal = String(pct) + "%";
+            subVal = s_hudBrightEdit ? "< -1%   +1% >" : "TAP TO ADJUST";
+        } else if (orb == 1) {
+            title = s_widgetLocked ? "UNPIN" : "PIN VIEW";
+            mainVal = s_widgetLocked ? "LOCKED" : "AUTO";
+            subVal = s_widgetLocked ? "TAP UNLOCK" : "TAP LOCK";
+        } else if (orb == 2) {
+            title = "DISPLAY";
+            mainVal = "SLEEP";
+            subVal = "ANY BTN WAKES";
+        } else if (orb == 3) {
+            if (s_hudInfoView) {
+                if (s_hudInfoPage == 0) {
+                    title = "NETWORK";
+                    mainVal = WiFi.localIP().toString();
+                    subVal = String(WiFi.RSSI()) + " dBm · " + WiFi.SSID();
+                } else if (s_hudInfoPage == 1) {
+                    uint8_t c0 = getCoreLoadPct(0);
+                    uint8_t c1 = getCoreLoadPct(1);
+                    uint8_t tot = static_cast<uint8_t>((static_cast<uint16_t>(c0) + c1) / 2U);
+                    title = "CPU LOAD";
+                    mainVal = String(tot) + "%";
+                    subVal = "C0 " + String(c0) + "%  C1 " + String(c1) + "%";
+                } else if (s_hudInfoPage == 2) {
+                    uint32_t freeKb = ESP.getFreeHeap() / 1024U;
+                    uint32_t maxKb = ESP.getMaxAllocHeap() / 1024U;
+                    title = "MEMORY";
+                    mainVal = String(freeKb) + " KB";
+                    subVal = "MAX BLK " + String(maxKb) + " KB";
+                } else {
+                    uint32_t up = millis() / 1000UL;
+                    uint32_t h = up / 3600UL;
+                    uint32_t m = (up % 3600UL) / 60UL;
+                    title = "SYSTEM";
+                    mainVal = String(h) + "h " + String(m) + "m";
+                    subVal = String("v") + VERSION + " · " + resetReasonToString(esp_reset_reason());
+                }
             } else {
-                s_screenManager->drawCircle(cx, 202, 4, trackCol);
+                title = "DEVICE";
+                mainVal = WiFi.localIP().toString();
+                subVal = "TAP FOR STATS";
+            }
+        } else {
+            title = "SYSTEM";
+            mainVal = "REBOOT";
+            subVal = "TAP RESTART";
+        }
+
+        s_screenManager->setFontColor(selected ? accent : mutedCol, TFT_BLACK);
+        s_screenManager->drawFittedString(title, 120, 56, 130, 20, Align::MiddleCenter);
+
+        s_screenManager->setFontColor(selected ? TFT_WHITE : s_screenManager->color565(190, 198, 208), TFT_BLACK);
+        s_screenManager->drawFittedString(mainVal, 120, 116, 186, (orb == 3 && (!s_hudInfoView || s_hudInfoPage == 0)) ? 24 : 38, Align::MiddleCenter);
+
+        s_screenManager->setFontColor(mutedCol, TFT_BLACK);
+        s_screenManager->drawFittedString(subVal, 120, 174, 150, 15, Align::MiddleCenter);
+
+        if (orb == 3 && s_hudInfoView) {
+            for (int p = 0; p < 4; p++) {
+                int cx = 120 - 27 + p * 18;
+                if (p == s_hudInfoPage) {
+                    s_screenManager->fillCircle(cx, 202, 4, accent);
+                } else {
+                    s_screenManager->drawCircle(cx, 202, 4, trackCol);
+                }
             }
         }
     }
-}
 
-void drawHudAll() {
-    for (int i = 0; i < NUM_SCREENS; i++) {
-        drawHudOrb(i, i == s_hudIndex);
+    void drawHudAll() {
+        for (int i = 0; i < NUM_SCREENS; i++) {
+            drawHudOrb(i, i == s_hudIndex);
+        }
     }
-}
 
-void closeHudAndRedraw() {
-    s_hudActive = false;
-    s_hudBrightEdit = false;
-    s_hudInfoView = false;
-    s_widgetCycleDelayPrev = millis();
-    if (s_screenManager) {
-        s_screenManager->clearAllScreens();
+    void closeHudAndRedraw() {
+        s_hudActive = false;
+        s_hudBrightEdit = false;
+        s_hudInfoView = false;
+        s_widgetCycleDelayPrev = millis();
+        if (s_screenManager) {
+            s_screenManager->clearAllScreens();
+        }
+        if (s_widgetSet) {
+            s_widgetSet->drawCurrent(true);
+        }
     }
-    if (s_widgetSet) {
-        s_widgetSet->drawCurrent(true);
-    }
-}
 } // namespace
 
 bool MainHelper::isHudActive() {
@@ -1206,65 +1206,65 @@ void MainHelper::toggleWidgetLock(bool showOverlay) {
 }
 
 namespace {
-void fillButtonLabels(JsonObject out, const Widget *widget) {
-    if (s_displaySleeping) {
-        out["left.short"] = "Wake Screens";
-        out["middle.short"] = "Wake Screens";
-        out["right.short"] = "Wake Screens";
-        return;
-    }
-    if (s_hudActive) {
-        if (s_hudBrightEdit) {
-            out["left.short"] = "Bright -1%";
-            out["middle.short"] = "Done";
-            out["right.short"] = "Bright +1%";
-            out["left.medium"] = "Bright -5%";
-            out["right.medium"] = "Bright +5%";
+    void fillButtonLabels(JsonObject out, const Widget *widget) {
+        if (s_displaySleeping) {
+            out["left.short"] = "Wake Screens";
+            out["middle.short"] = "Wake Screens";
+            out["right.short"] = "Wake Screens";
+            return;
+        }
+        if (s_hudActive) {
+            if (s_hudBrightEdit) {
+                out["left.short"] = "Bright -1%";
+                out["middle.short"] = "Done";
+                out["right.short"] = "Bright +1%";
+                out["left.medium"] = "Bright -5%";
+                out["right.medium"] = "Bright +5%";
+                out["left.long"] = "Close HUD";
+                return;
+            }
+            if (s_hudInfoView) {
+                out["left.short"] = "Prev Stat";
+                out["middle.short"] = "Done";
+                out["right.short"] = "Next Stat";
+                out["left.long"] = "Close HUD";
+                return;
+            }
+            out["left.short"] = "HUD Prev";
+            out["middle.short"] = "Run Action";
+            out["right.short"] = "HUD Next";
             out["left.long"] = "Close HUD";
             return;
         }
-        if (s_hudInfoView) {
-            out["left.short"] = "Prev Stat";
-            out["middle.short"] = "Done";
-            out["right.short"] = "Next Stat";
-            out["left.long"] = "Close HUD";
+        out["left.short"] = "Prev Widget";
+        out["right.short"] = "Next Widget";
+        out["left.long"] = "Quick Menu";
+        if (s_widgetAutoCycle) {
+            out["right.long"] = s_widgetLocked ? "Unlock View" : "Lock View";
+        }
+        if (!widget) {
             return;
         }
-        out["left.short"] = "HUD Prev";
-        out["middle.short"] = "Run Action";
-        out["right.short"] = "HUD Next";
-        out["left.long"] = "Close HUD";
-        return;
-    }
-    out["left.short"] = "Prev Widget";
-    out["right.short"] = "Next Widget";
-    out["left.long"] = "Quick Menu";
-    if (s_widgetAutoCycle) {
-        out["right.long"] = s_widgetLocked ? "Unlock View" : "Lock View";
-    }
-    if (!widget) {
-        return;
-    }
-    struct Slot {
-        const char *key;
-        uint8_t btn;
-        ButtonState state;
-    };
-    static const Slot kSlots[] = {
-        {"middle.short", BUTTON_MIDDLE, BTN_SHORT},
-        {"left.medium", BUTTON_LEFT, BTN_MEDIUM},
-        {"middle.medium", BUTTON_MIDDLE, BTN_MEDIUM},
-        {"right.medium", BUTTON_RIGHT, BTN_MEDIUM},
-        {"left.long", BUTTON_LEFT, BTN_LONG},
-        {"middle.long", BUTTON_MIDDLE, BTN_LONG},
-    };
-    for (const auto &slot : kSlots) {
-        const char *lbl = widget->getButtonLabel(slot.btn, slot.state);
-        if (lbl && lbl[0] != '\0') {
-            out[slot.key] = lbl;
+        struct Slot {
+            const char *key;
+            uint8_t btn;
+            ButtonState state;
+        };
+        static const Slot kSlots[] = {
+            {"middle.short", BUTTON_MIDDLE, BTN_SHORT},
+            {"left.medium", BUTTON_LEFT, BTN_MEDIUM},
+            {"middle.medium", BUTTON_MIDDLE, BTN_MEDIUM},
+            {"right.medium", BUTTON_RIGHT, BTN_MEDIUM},
+            {"left.long", BUTTON_LEFT, BTN_LONG},
+            {"middle.long", BUTTON_MIDDLE, BTN_LONG},
+        };
+        for (const auto &slot : kSlots) {
+            const char *lbl = widget->getButtonLabel(slot.btn, slot.state);
+            if (lbl && lbl[0] != '\0') {
+                out[slot.key] = lbl;
+            }
         }
     }
-}
 } // namespace
 
 // Handle simulated button state
@@ -1855,22 +1855,22 @@ void MainHelper::handleEndpointBackupImport() {
 }
 
 namespace {
-String sanitizeProfileName(String raw) {
-    raw.trim();
-    String out;
-    for (size_t i = 0; i < raw.length() && out.length() < 24; i++) {
-        char c = raw.charAt(i);
-        if (isalnum(static_cast<unsigned char>(c)) || c == '-' || c == '_' || c == ' ') {
-            out += c;
+    String sanitizeProfileName(String raw) {
+        raw.trim();
+        String out;
+        for (size_t i = 0; i < raw.length() && out.length() < 24; i++) {
+            char c = raw.charAt(i);
+            if (isalnum(static_cast<unsigned char>(c)) || c == '-' || c == '_' || c == ' ') {
+                out += c;
+            }
         }
+        out.trim();
+        return out;
     }
-    out.trim();
-    return out;
-}
 
-String profilePathForName(const String &cleanName) {
-    return "/profiles/" + cleanName + ".json";
-}
+    String profilePathForName(const String &cleanName) {
+        return "/profiles/" + cleanName + ".json";
+    }
 } // namespace
 
 void MainHelper::handleEndpointProfilesList() {
@@ -2369,173 +2369,173 @@ void MainHelper::handleEndpointStockValidate() {
 }
 
 namespace {
-class PortalAuthHandler : public RequestHandler {
-public:
-    bool canHandle(HTTPMethod requestMethod, String requestUri) override {
-        return isAuthRequired() || isStateChangingRequest(requestMethod, requestUri);
-    }
+    class PortalAuthHandler : public RequestHandler {
+    public:
+        bool canHandle(HTTPMethod requestMethod, String requestUri) override {
+            return isAuthRequired() || isStateChangingRequest(requestMethod, requestUri);
+        }
 
-    bool canUpload(String uri) override {
-        for (RequestHandler *h = next(); h != nullptr; h = h->next()) {
-            if (h->canUpload(uri)) {
+        bool canUpload(String uri) override {
+            for (RequestHandler *h = next(); h != nullptr; h = h->next()) {
+                if (h->canUpload(uri)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        bool handle(WebServer &server, HTTPMethod requestMethod, String requestUri) override {
+            if (requestUri == "/logout") {
+                server.requestAuthentication(BASIC_AUTH, "Info Orbs", "Logged out");
                 return true;
             }
-        }
-        return false;
-    }
-
-    bool handle(WebServer &server, HTTPMethod requestMethod, String requestUri) override {
-        if (requestUri == "/logout") {
-            server.requestAuthentication(BASIC_AUTH, "Info Orbs", "Logged out");
-            return true;
-        }
-        if (!isAuthorized(server, requestUri)) {
-            if (server.hasHeader("X-API-Key")) {
-                server.send(401, "application/json", "{\"ok\":false,\"error\":\"Invalid API key\"}");
-            } else {
-                server.requestAuthentication(BASIC_AUTH, "Info Orbs", "Authentication required");
+            if (!isAuthorized(server, requestUri)) {
+                if (server.hasHeader("X-API-Key")) {
+                    server.send(401, "application/json", "{\"ok\":false,\"error\":\"Invalid API key\"}");
+                } else {
+                    server.requestAuthentication(BASIC_AUTH, "Info Orbs", "Authentication required");
+                }
+                return true;
             }
-            return true;
-        }
-        if (isStateChangingRequest(requestMethod, requestUri) && !isSameOriginAllowed(server, requestUri)) {
-            server.send(403, "application/json", "{\"ok\":false,\"error\":\"Cross-site request blocked\"}");
-            return true;
-        }
-        for (RequestHandler *h = next(); h != nullptr; h = h->next()) {
-            if (h->canHandle(requestMethod, requestUri)) {
-                return h->handle(server, requestMethod, requestUri);
+            if (isStateChangingRequest(requestMethod, requestUri) && !isSameOriginAllowed(server, requestUri)) {
+                server.send(403, "application/json", "{\"ok\":false,\"error\":\"Cross-site request blocked\"}");
+                return true;
             }
+            for (RequestHandler *h = next(); h != nullptr; h = h->next()) {
+                if (h->canHandle(requestMethod, requestUri)) {
+                    return h->handle(server, requestMethod, requestUri);
+                }
+            }
+            return false;
         }
-        return false;
-    }
 
-    void upload(WebServer &server, String requestUri, HTTPUpload &upload) override {
-        if (!isAuthorized(server, requestUri) || !isSameOriginAllowed(server, requestUri)) {
-            return;
-        }
-        for (RequestHandler *h = next(); h != nullptr; h = h->next()) {
-            if (h->canUpload(requestUri)) {
-                h->upload(server, requestUri, upload);
+        void upload(WebServer &server, String requestUri, HTTPUpload &upload) override {
+            if (!isAuthorized(server, requestUri) || !isSameOriginAllowed(server, requestUri)) {
                 return;
             }
-        }
-    }
-
-private:
-    static bool isStateChangingRequest(HTTPMethod method, const String &uri) {
-        if (method != HTTP_GET && method != HTTP_HEAD && method != HTTP_OPTIONS) {
-            return true;
-        }
-        return uri == "/paramsave" || uri == "/wifisave" || uri == "/delete" ||
-               uri == "/button" || uri == "/widget" || uri == "/lock" ||
-               uri == "/backup/import" || uri == "/upload" || uri == "/fetchFromUrl" ||
-               uri == "/boot/preview";
-    }
-
-    static String extractAuthority(const String &url) {
-        int schemeEnd = url.indexOf("://");
-        if (schemeEnd < 0) {
-            return "";
-        }
-        int start = schemeEnd + 3;
-        int end = url.length();
-        for (int i = start; i < static_cast<int>(url.length()); i++) {
-            char c = url.charAt(i);
-            if (c == '/' || c == '?' || c == '#') {
-                end = i;
-                break;
-            }
-        }
-        String auth = url.substring(start, end);
-        auth.toLowerCase();
-        auth.trim();
-        return auth;
-    }
-
-    static bool isSameOriginAllowed(WebServer &server, const String &requestUri) {
-        // Non-browser API-key clients (or CORS-preflighted X-API-Key requests) are exempt
-        if (!s_portalApiKey.empty() && isApiKeyAllowedUri(requestUri) && server.hasHeader("X-API-Key") &&
-            equalsConstantTime(server.header("X-API-Key"), s_portalApiKey)) {
-            return true;
-        }
-
-        if (server.hasHeader("Sec-Fetch-Site")) {
-            String sfs = server.header("Sec-Fetch-Site");
-            sfs.toLowerCase();
-            sfs.trim();
-            if (!sfs.isEmpty() && sfs != "same-origin" && sfs != "none") {
-                return false;
+            for (RequestHandler *h = next(); h != nullptr; h = h->next()) {
+                if (h->canUpload(requestUri)) {
+                    h->upload(server, requestUri, upload);
+                    return;
+                }
             }
         }
 
-        String host = server.header("Host");
-        host.toLowerCase();
-        host.trim();
-
-        if (server.hasHeader("Origin")) {
-            String origin = server.header("Origin");
-            origin.trim();
-            if (origin.isEmpty() || origin.equalsIgnoreCase("null") || host.isEmpty()) {
-                return false;
-            }
-            return extractAuthority(origin) == host;
-        }
-
-        if (server.hasHeader("Referer")) {
-            String referer = server.header("Referer");
-            referer.trim();
-            if (referer.isEmpty() || host.isEmpty()) {
-                return false;
-            }
-            return extractAuthority(referer) == host;
-        }
-
-        return true;
-    }
-    static bool isAuthRequired() {
-        if (!isPortalAuthActive()) {
-            return false;
-        }
-        // Always keep initial AP captive-portal WiFi setup accessible
-        if (WiFi.status() != WL_CONNECTED) {
-            return false;
-        }
-        return true;
-    }
-
-    static bool isApiKeyAllowedUri(const String &uri) {
-        return uri == "/button" || uri == "/widget" || uri == "/lock" ||
-               uri == "/controls/state.json" ||
-               uri == "/diagnostics.json" || uri == "/diagnostics/reboots/clear" || uri == "/logs.txt" ||
-               uri == "/logs/level" || uri == "/logs/clear" ||
-               uri == "/auth/status" || uri == "/notify" || uri == "/brightness";
-    }
-
-    static bool equalsConstantTime(const String &a, const std::string &b) {
-        if (a.length() != b.size() || b.empty()) {
-            return false;
-        }
-        uint8_t diff = 0;
-        for (size_t i = 0; i < b.size(); i++) {
-            diff |= static_cast<uint8_t>(a[i]) ^ static_cast<uint8_t>(b[i]);
-        }
-        return diff == 0;
-    }
-
-    static bool isAuthorized(WebServer &server, const String &requestUri) {
-        if (!isAuthRequired()) {
-            return true;
-        }
-        if (!s_portalApiKey.empty() && isApiKeyAllowedUri(requestUri) && server.hasHeader("X-API-Key")) {
-            if (equalsConstantTime(server.header("X-API-Key"), s_portalApiKey)) {
+    private:
+        static bool isStateChangingRequest(HTTPMethod method, const String &uri) {
+            if (method != HTTP_GET && method != HTTP_HEAD && method != HTTP_OPTIONS) {
                 return true;
             }
-            return false;
+            return uri == "/paramsave" || uri == "/wifisave" || uri == "/delete" ||
+                   uri == "/button" || uri == "/widget" || uri == "/lock" ||
+                   uri == "/backup/import" || uri == "/upload" || uri == "/fetchFromUrl" ||
+                   uri == "/boot/preview";
         }
-        const char *user = s_portalUser.empty() ? "admin" : s_portalUser.c_str();
-        return server.authenticate(user, s_portalPass.c_str());
-    }
-};
+
+        static String extractAuthority(const String &url) {
+            int schemeEnd = url.indexOf("://");
+            if (schemeEnd < 0) {
+                return "";
+            }
+            int start = schemeEnd + 3;
+            int end = url.length();
+            for (int i = start; i < static_cast<int>(url.length()); i++) {
+                char c = url.charAt(i);
+                if (c == '/' || c == '?' || c == '#') {
+                    end = i;
+                    break;
+                }
+            }
+            String auth = url.substring(start, end);
+            auth.toLowerCase();
+            auth.trim();
+            return auth;
+        }
+
+        static bool isSameOriginAllowed(WebServer &server, const String &requestUri) {
+            // Non-browser API-key clients (or CORS-preflighted X-API-Key requests) are exempt
+            if (!s_portalApiKey.empty() && isApiKeyAllowedUri(requestUri) && server.hasHeader("X-API-Key") &&
+                equalsConstantTime(server.header("X-API-Key"), s_portalApiKey)) {
+                return true;
+            }
+
+            if (server.hasHeader("Sec-Fetch-Site")) {
+                String sfs = server.header("Sec-Fetch-Site");
+                sfs.toLowerCase();
+                sfs.trim();
+                if (!sfs.isEmpty() && sfs != "same-origin" && sfs != "none") {
+                    return false;
+                }
+            }
+
+            String host = server.header("Host");
+            host.toLowerCase();
+            host.trim();
+
+            if (server.hasHeader("Origin")) {
+                String origin = server.header("Origin");
+                origin.trim();
+                if (origin.isEmpty() || origin.equalsIgnoreCase("null") || host.isEmpty()) {
+                    return false;
+                }
+                return extractAuthority(origin) == host;
+            }
+
+            if (server.hasHeader("Referer")) {
+                String referer = server.header("Referer");
+                referer.trim();
+                if (referer.isEmpty() || host.isEmpty()) {
+                    return false;
+                }
+                return extractAuthority(referer) == host;
+            }
+
+            return true;
+        }
+        static bool isAuthRequired() {
+            if (!isPortalAuthActive()) {
+                return false;
+            }
+            // Always keep initial AP captive-portal WiFi setup accessible
+            if (WiFi.status() != WL_CONNECTED) {
+                return false;
+            }
+            return true;
+        }
+
+        static bool isApiKeyAllowedUri(const String &uri) {
+            return uri == "/button" || uri == "/widget" || uri == "/lock" ||
+                   uri == "/controls/state.json" ||
+                   uri == "/diagnostics.json" || uri == "/diagnostics/reboots/clear" || uri == "/logs.txt" ||
+                   uri == "/logs/level" || uri == "/logs/clear" ||
+                   uri == "/auth/status" || uri == "/notify" || uri == "/brightness";
+        }
+
+        static bool equalsConstantTime(const String &a, const std::string &b) {
+            if (a.length() != b.size() || b.empty()) {
+                return false;
+            }
+            uint8_t diff = 0;
+            for (size_t i = 0; i < b.size(); i++) {
+                diff |= static_cast<uint8_t>(a[i]) ^ static_cast<uint8_t>(b[i]);
+            }
+            return diff == 0;
+        }
+
+        static bool isAuthorized(WebServer &server, const String &requestUri) {
+            if (!isAuthRequired()) {
+                return true;
+            }
+            if (!s_portalApiKey.empty() && isApiKeyAllowedUri(requestUri) && server.hasHeader("X-API-Key")) {
+                if (equalsConstantTime(server.header("X-API-Key"), s_portalApiKey)) {
+                    return true;
+                }
+                return false;
+            }
+            const char *user = s_portalUser.empty() ? "admin" : s_portalUser.c_str();
+            return server.authenticate(user, s_portalPass.c_str());
+        }
+    };
 } // namespace
 
 void MainHelper::setupWebPortalEndpoints() {

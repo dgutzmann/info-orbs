@@ -661,8 +661,10 @@ void StockWidget::displayStock(int8_t displayIndex, StockDataModel &stock) {
         const int barH = 5;
 
         float pos = (cur - low52) / (high52 - low52);
-        if (pos < 0.0f) pos = 0.0f;
-        if (pos > 1.0f) pos = 1.0f;
+        if (pos < 0.0f)
+            pos = 0.0f;
+        if (pos > 1.0f)
+            pos = 1.0f;
         int fillW = static_cast<int>(roundf(pos * static_cast<float>(barW)));
         int pipX = barLeft + fillW;
 

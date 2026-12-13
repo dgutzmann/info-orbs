@@ -7,14 +7,14 @@
 #include <math.h>
 
 namespace {
-std::string trimWhitespace(const std::string &str) {
-    size_t start = str.find_first_not_of(" \t\r\n");
-    if (start == std::string::npos) {
-        return "";
+    std::string trimWhitespace(const std::string &str) {
+        size_t start = str.find_first_not_of(" \t\r\n");
+        if (start == std::string::npos) {
+            return "";
+        }
+        size_t end = str.find_last_not_of(" \t\r\n");
+        return str.substr(start, end - start + 1);
     }
-    size_t end = str.find_last_not_of(" \t\r\n");
-    return str.substr(start, end - start + 1);
-}
 } // namespace
 
 FiveZoneWidget::FiveZoneWidget(ScreenManager &manager, ConfigManager &config) : Widget(manager, config) {
@@ -210,8 +210,8 @@ void FiveZoneWidget::processResponse(const String &tzInfo, int httpCode, const S
             if (doc["hasDayLightSaving"].as<bool>()) {
                 bool dstActive = doc["isDayLightSavingActive"].as<bool>();
                 String dstTransition = dstActive
-                    ? doc["dstInterval"]["dstEnd"].as<String>()
-                    : doc["dstInterval"]["dstStart"].as<String>();
+                                           ? doc["dstInterval"]["dstEnd"].as<String>()
+                                           : doc["dstInterval"]["dstStart"].as<String>();
 
                 if (dstTransition.length() >= 19 && dstTransition != "null") {
                     int yearVal = dstTransition.substring(0, 4).toInt();
